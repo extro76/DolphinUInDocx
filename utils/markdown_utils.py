@@ -37,22 +37,23 @@ class MarkdownConverter:
         # Define which labels need special handling
         self.special_labels = {
             'sec_0', 'sec_1', 'sec_2', 'sec_3', 'sec_4', 'sec_5',
-            'list', 'equ', 'tab', 'fig'
+            'list', 'equ', 'tab', 'fig', 'header', 'para', 'foot', 'cap',
+            'fnote', 'reference', 'half_para', 'page_separator'
         }
 
         # Define replacements for special formulas
         self.replace_dict = {
-            '\\bm': '\mathbf ',
-            '\eqno': '\quad ',
-            '\quad': '\quad ',
-            '\leq': '\leq ',
-            '\pm': '\pm ',
-            '\\varmathbb': '\mathbb ',
-            '\in fty': '\infty',
-            '\mu': '\mu ',
-            '\cdot': '\cdot ',
-            '\langle': '\langle ',
-            '\pm': '\pm '
+            r'\bm': r'\mathbf ',
+            r'\eqno': r'\quad ',
+            r'\quad': r'\quad ',
+            r'\leq': r'\leq ',
+            r'\pm': r'\pm ',
+            r'\varmathbb': r'\mathbb ',
+            r'\in fty': r'\infty',
+            r'\mu': r'\mu ',
+            r'\cdot': r'\cdot ',
+            r'\langle': r'\langle ',
+            r'\pm': r'\pm '
         }
     
     def try_remove_newline(self, text: str) -> str:
@@ -211,26 +212,69 @@ class MarkdownConverter:
         Convert table content to markdown format
         """
         try:
-            markdown_content = []
-            markdown_table = extract_table_from_html(text)
-            markdown_content.append(markdown_table + "\n")
-            return '\n'.join(markdown_content) + '\n\n'
-        
+            if not text.strip():
+                return "*[Empty table]*\n\n"
+
+            # If it's already HTML table, convert to markdown
+            if '<table' in text.lower():
+                markdown_table = self._html_table_to_markdown(text)
+                return markdown_table + '\n\n'
+            else:
+                # If it's plain text, treat as simple table
+                return f"{text}\n\n"
+
         except Exception as e:
-            print(f"_handle_table error: {str(e)}")
             return f"*[Error processing table: {str(e)}]*\n\n"
+
+    def _html_table_to_markdown(self, html_text: str) -> str:
+        """
+        Convert HTML table to markdown table format
+        """
+        try:
+            # Try to import BeautifulSoup
+            try:
+                from bs4 import BeautifulSoup
+            except ImportError:
+                # BeautifulSoup not available, return HTML as code block
+                return f"```html\n{html_text}\n```\n\n"
+
+            soup = BeautifulSoup(html_text, 'html.parser')
+            table = soup.find('table')
+
+            if not table:
+                return f"*[No table found in HTML]*\n\n"
+
+            markdown_lines = []
+
+            # Process each row
+            for row in table.find_all('tr'):
+                cells = row.find_all(['th', 'td'])
+                if cells:
+                    # Extract text from each cell
+                    row_data = [cell.get_text().strip() for cell in cells]
+                    markdown_lines.append('| ' + ' | '.join(row_data) + ' |')
+
+                    # Add header separator after first row
+                    if row == table.find('tr'):
+                        markdown_lines.append('| ' + ' | '.join(['---'] * len(row_data)) + ' |')
+
+            return '\n'.join(markdown_lines) + '\n\n'
+
+        except Exception as e:
+            print(f"_html_table_to_markdown error: {str(e)}")
+            return f"*[Error converting HTML table: {str(e)}]*\n\n"
 
     def _handle_formula(self, text: str) -> str:
         """
         Handle formula-specific content
         """
         try:
-            text = text.strip('$').rstrip("\ ").replace(r'\upmu', r'\mu')
+            text = text.strip('$').rstrip(r"\ ").replace(r'\upmu', r'\mu')
             for key, value in self.replace_dict.items():
                 text = text.replace(key, value)
             processed_text = '$$' + text + '$$'
             return f"{processed_text}\n\n"
-        
+
         except Exception as e:
             print(f"_handle_formula error: {str(e)}")
             return f"*[Error processing formula: {str(e)}]*\n\n"
@@ -240,20 +284,25 @@ class MarkdownConverter:
         Convert recognition results to markdown format
         """
         try:
+            if not recognition_results:
+                return "No recognition results to convert."
+
             markdown_content = []
-            
+
             for section_count, result in enumerate(recognition_results):
                 try:
                     label = result.get('label', '')
                     text = result.get('text', '').strip()
-                    
+
                     # Skip empty text
                     if not text:
                         continue
-                        
+
                     # Handle different content types
                     if label in {'sec_0', 'sec_1', 'sec_2', 'sec_3', 'sec_4', 'sec_5'}:
                         markdown_content.append(self._handle_heading(text, label))
+                    elif label == 'header':
+                        markdown_content.append(self._handle_heading(text, 'sec_1'))
                     elif label == 'fig':
                         markdown_content.append(self._handle_figure(text, section_count))
                     elif label == 'tab':
@@ -264,20 +313,45 @@ class MarkdownConverter:
                         markdown_content.append(self._handle_list_item(text))
                     elif label == 'code':
                         markdown_content.append(f"```bash\n{text}\n```\n\n")
+                    elif label == 'para':
+                        # Handle paragraph text
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"{processed_text}\n\n")
+                    elif label == 'foot':
+                        # Handle footer text (smaller text)
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"<small>{processed_text}</small>\n\n")
+                    elif label == 'cap':
+                        # Handle caption text (italic)
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"*{processed_text}*\n\n")
+                    elif label == 'fnote':
+                        # Handle footnote text (superscript-like)
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"<sup>{processed_text}</sup>\n\n")
+                    elif label == 'reference':
+                        # Handle reference text (smaller font)
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"<small>{processed_text}</small>\n\n")
+                    elif label == 'half_para':
+                        # Handle half paragraph (shorter paragraph)
+                        processed_text = self._handle_text(text)
+                        markdown_content.append(f"{processed_text}\n\n")
+                    elif label == 'page_separator':
+                        # Handle page separator (page break)
+                        markdown_content.append(f"\n---\n\n")
                     else:
-                        # Handle regular text (paragraphs, etc.)
+                        # Handle any other label types as regular text
                         processed_text = self._handle_text(text)
                         markdown_content.append(f"{processed_text}\n\n")
 
                 except Exception as e:
-                    print(f"Error processing item {section_count}: {str(e)}")
                     # Add a placeholder for the failed item
                     markdown_content.append(f"*[Error processing content]*\n\n")
-            
+
             # Join all content and apply post-processing
             result = ''.join(markdown_content)
             return result
-        
+
         except Exception as e:
-            print(f"convert error: {str(e)}")
             return f"Error generating markdown content: {str(e)}"

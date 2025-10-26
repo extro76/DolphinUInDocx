@@ -33,7 +33,7 @@ def save_figure_to_local(pil_crop, save_dir, image_name, reading_order):
     try:
         # Create figures directory if it doesn't exist
         figures_dir = os.path.join(save_dir, "markdown", "figures")
-        # os.makedirs(figures_dir, exist_ok=True)
+        os.makedirs(figures_dir, exist_ok=True)
 
         # Generate figure filename
         figure_filename = f"{image_name}_figure_{reading_order:03d}.png"
@@ -349,6 +349,7 @@ def save_outputs(recognition_results, image_path, save_dir):
 
     # Save JSON file
     json_path = os.path.join(save_dir, "recognition_json", f"{basename}.json")
+    os.makedirs(os.path.dirname(json_path), exist_ok=True)
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(recognition_results, f, ensure_ascii=False, indent=2)
 
@@ -356,6 +357,7 @@ def save_outputs(recognition_results, image_path, save_dir):
     markdown_converter = MarkdownConverter()
     markdown_content = markdown_converter.convert(recognition_results)
     markdown_path = os.path.join(save_dir, "markdown", f"{basename}.md")
+    os.makedirs(os.path.dirname(markdown_path), exist_ok=True)
     with open(markdown_path, "w", encoding="utf-8") as f:
         f.write(markdown_content)
 
@@ -495,6 +497,7 @@ def visualize_layout(image_path, layout_results, save_path, alpha=0.3, original_
     result = cv2.addWeighted(overlay, alpha, image, 1 - alpha, 0)
     
     # Save the result
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
     cv2.imwrite(save_path, result)
     print(f"Layout visualization saved to {save_path}")
 
@@ -545,7 +548,8 @@ def save_layout_json(layout_results, image_path, save_dir, original_image=None):
     # Save JSON
     base_name = os.path.splitext(os.path.basename(image_path) if isinstance(image_path, str) else "page")[0]
     json_path = os.path.join(save_dir, f"{base_name}_layout.json")
-    
+    os.makedirs(os.path.dirname(json_path), exist_ok=True)
+
     with open(json_path, 'w', encoding='utf-8') as f:
         json.dump(layout_data, f, indent=2, ensure_ascii=False)
     

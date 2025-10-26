@@ -23,7 +23,7 @@ class DOLPHIN:
             model_id_or_path: Path to local model or Hugging Face model ID
         """
         # Load model from local path or Hugging Face hub
-        self.processor = AutoProcessor.from_pretrained(model_id_or_path)
+        self.processor = AutoProcessor.from_pretrained(model_id_or_path, use_fast=True)
         self.model = VisionEncoderDecoderModel.from_pretrained(model_id_or_path)
         self.model.eval()
         
@@ -63,7 +63,12 @@ class DOLPHIN:
         
         # Prepare image
         batch_inputs = self.processor(images, return_tensors="pt", padding=True)
-        batch_pixel_values = batch_inputs.pixel_values.half().to(self.device)
+        batch_pixel_values = batch_inputs.pixel_values.to(self.device)
+        # Match model precision
+        if self.device == "cuda":
+            batch_pixel_values = batch_pixel_values.half()
+        else:
+            batch_pixel_values = batch_pixel_values.float()
         
         # Prepare prompt
         prompts = [f"<s>{p} <Answer/>" for p in prompts]

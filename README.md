@@ -208,6 +208,40 @@ python demo_layout.py --model_path ./hf_model --save_dir ./results \
 - ⏱️ Efficient parallel parsing mechanism
 - 🤗 Support for Hugging Face Transformers for easier integration
 
+## 🖥️ Streamlit UI
+
+Dolphin now includes a web-based user interface built with Streamlit that provides an intuitive way to process documents.
+
+### Usage
+
+Run the Streamlit app:
+
+```bash
+streamlit run app.py
+```
+
+This will launch the Dolphin UI in your web browser, where you can:
+
+- Upload PDF or image files for processing
+- Manage projects with persistent storage
+- View document structure and visualizations
+- Export results to Markdown or DOCx formats
+
+### DOCx Export
+
+The UI supports exporting parsed documents to Microsoft Word (.docx) format using the python-docx library. This creates properly formatted Word documents with support for:
+
+- Document structure preservation
+- Tables with proper formatting (when beautifulsoup4 is available)
+- Images with captions
+- Markdown-to-Word conversion
+
+### Features
+
+- **File Upload**: Support for multiple document formats including PDFs and images
+- **Project Management**: Create, load, and delete named projects
+- **Real-time Processing**: Visual feedback during document analysis
+- **Export Options**: Export parsed content to Markdown or Microsoft Word (.docx) formats
 
 ## 📮 Notice
 **Call for Bad Cases:** If you have encountered any cases where the model performs poorly, we would greatly appreciate it if you could share them in the issue. We are continuously working to optimize and improve the model.
