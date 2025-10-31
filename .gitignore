@@ -156,3 +156,5 @@ kernel_meta/
 # Generated content
 projects/
 results/
+hf_model/
+tmp/
